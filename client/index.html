@@ -129,22 +129,23 @@
 
           <div class="answer-box voice-capture">
             <div class="voice-capture-main">
-              <div class="mic-orb" id="micOrb" aria-hidden="true">
-                <span>mic</span>
-              </div>
+              <button class="mic-orb" type="button" id="listenButton" disabled aria-label="Start listening">
+                <span aria-hidden="true"></span>
+              </button>
               <div class="voice-copy">
-                <p class="stage-label">Candidate response</p>
-                <p class="answer-preview" id="answerPreview">Press Listen and answer aloud.</p>
+                <div class="candidate-heading">
+                  <p class="stage-label">Candidate response</p>
+                  <button class="transcript-toggle" type="button" id="transcriptToggleButton" aria-label="Toggle spoken response text" aria-expanded="false" aria-controls="answerPreview">
+                    <span aria-hidden="true">^</span>
+                  </button>
+                </div>
+                <p class="answer-preview" id="answerPreview" hidden>Press the mic and answer aloud.</p>
               </div>
             </div>
 
-            <textarea id="answerInput" rows="5" placeholder="Your spoken answer will appear here. You can also type if speech recognition is unavailable."></textarea>
+            <textarea id="answerInput" hidden rows="5" placeholder="Your spoken answer will appear here. You can also type if speech recognition is unavailable."></textarea>
 
             <div class="answer-actions">
-              <button class="secondary-button" type="button" id="listenButton" disabled>
-                <span class="button-icon" aria-hidden="true">rec</span>
-                Listen
-              </button>
               <button class="primary-button" type="button" id="submitAnswerButton" disabled>
                 Submit answer
               </button>
@@ -153,13 +154,12 @@
               </button>
             </div>
 
-            <button class="ghost-button compact text-fallback-toggle" type="button" id="textFallbackButton">
-              Text fallback
+            <button class="ghost-button compact edit-transcript-button" type="button" id="editTranscriptButton" aria-expanded="false" aria-controls="textFallback">
+              Edit transcript
             </button>
 
             <div class="text-fallback" id="textFallback" hidden>
-              <label for="manualAnswerInput">Edit transcript</label>
-              <textarea id="manualAnswerInput" rows="4" placeholder="Use this only if voice input misses something."></textarea>
+              <textarea id="manualAnswerInput" rows="4" aria-label="Edit transcript text" placeholder="Use this only if voice input misses something."></textarea>
             </div>
           </div>
 

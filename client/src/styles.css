@@ -220,31 +220,95 @@ h3 {
   place-items: center;
   width: 88px;
   aspect-ratio: 1;
+  border: 0;
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
-  font-size: 0.76rem;
-  font-weight: 900;
-  text-transform: uppercase;
   box-shadow: 0 14px 30px rgba(15, 118, 110, 0.24);
+}
+
+.mic-orb span {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 28px;
+  border: 3px solid currentColor;
+  border-radius: 999px;
+}
+
+.mic-orb span::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  width: 3px;
+  height: 10px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.mic-orb span::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -16px;
+  width: 22px;
+  height: 12px;
+  border-bottom: 3px solid currentColor;
+  border-radius: 0 0 999px 999px;
+  transform: translateX(-50%);
+}
+
+.mic-orb:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
 }
 
 .is-listening .mic-orb {
   animation: micPulse 1.1s ease-in-out infinite;
+  background: #dc2626;
+  box-shadow: 0 14px 30px rgba(220, 38, 38, 0.24);
 }
 
 @keyframes micPulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.28);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.28);
   }
   50% {
-    box-shadow: 0 0 0 12px rgba(15, 118, 110, 0);
+    box-shadow: 0 0 0 12px rgba(220, 38, 38, 0);
   }
 }
 
 .voice-copy {
   min-width: 0;
+}
+
+.candidate-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.candidate-heading .stage-label {
+  margin: 0;
+}
+
+.transcript-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 900;
+}
+
+.transcript-toggle span {
+  transition: transform 0.16s ease;
 }
 
 .answer-preview {
@@ -261,6 +325,11 @@ h3 {
   -webkit-line-clamp: 4;
 }
 
+.answer-preview[hidden],
+.text-fallback[hidden] {
+  display: none;
+}
+
 #answerInput {
   position: absolute;
   width: 1px;
@@ -273,8 +342,15 @@ h3 {
   white-space: nowrap;
 }
 
-.text-fallback-toggle {
+.edit-transcript-button {
   justify-self: start;
+}
+
+.edit-transcript-button[aria-expanded="true"] {
+  border-color: rgba(15, 118, 110, 0.5);
+  background: rgba(15, 118, 110, 0.1);
+  color: var(--accent-strong);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 
 .text-fallback {
@@ -313,6 +389,11 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+}
+
+button:focus-visible {
+  outline: 0;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
 }
 

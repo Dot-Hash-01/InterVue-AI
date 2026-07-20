@@ -48,7 +48,8 @@ const els = {
   questionProgress: document.querySelector("#questionProgress"),
   answerInput: document.querySelector("#answerInput"),
   answerPreview: document.querySelector("#answerPreview"),
-  textFallbackButton: document.querySelector("#textFallbackButton"),
+  transcriptToggleButton: document.querySelector("#transcriptToggleButton"),
+  editTranscriptButton: document.querySelector("#editTranscriptButton"),
   textFallback: document.querySelector("#textFallback"),
   manualAnswerInput: document.querySelector("#manualAnswerInput"),
   listenButton: document.querySelector("#listenButton"),
@@ -79,7 +80,8 @@ function bindEvents() {
   els.newInterviewButton.addEventListener("click", resetInterview);
   els.answerInput.addEventListener("input", updateControls);
   els.manualAnswerInput.addEventListener("input", syncManualAnswer);
-  els.textFallbackButton.addEventListener("click", toggleTextFallback);
+  els.editTranscriptButton.addEventListener("click", toggleEditTranscript);
+  els.transcriptToggleButton.addEventListener("click", toggleAnswerPreview);
 }
 
 function setSupportMessage() {
@@ -217,7 +219,8 @@ function testMicrophone() {
 
 function toggleListening() {
   if (!SpeechRecognition) {
-    showTextFallback();
+    setMode("error", "Speech unavailable");
+    els.supportNote.textContent = "Speech recognition is not available in this browser. Use Edit transcript to type your answer.";
     return;
   }
 
@@ -297,8 +300,7 @@ function handleRecognitionError(event) {
     state.dictationActive = false;
     clearSpeechTimers();
     setMode("error", "Listening failed");
-    els.supportNote.textContent = "Microphone access failed. You can still type your answer manually.";
-    showTextFallback();
+    els.supportNote.textContent = "Microphone access failed. Use Edit transcript to type your answer.";
     updateControls();
     return;
   }
@@ -387,6 +389,7 @@ function submitAnswer() {
   els.manualAnswerInput.value = "";
   state.interimTranscript = "";
   state.lastFinalChunk = "";
+  setAnswerPreviewVisible(false);
   updateControls();
   askNextQuestion("answer_submitted");
 }
@@ -517,7 +520,8 @@ function resetInterview() {
   window.speechSynthesis?.cancel();
   els.answerInput.value = "";
   els.manualAnswerInput.value = "";
-  els.textFallback.hidden = true;
+  hideEditTranscript();
+  setAnswerPreviewVisible(false);
   els.transcriptList.innerHTML = "";
   els.currentQuestion.textContent = "Set up your interview to receive the first spoken question.";
   els.stageLabel.textContent = "Waiting to begin";
@@ -527,19 +531,35 @@ function resetInterview() {
   updateControls();
 }
 
-function toggleTextFallback() {
+function toggleEditTranscript() {
   if (els.textFallback.hidden) {
-    showTextFallback();
+    showEditTranscript();
     return;
   }
 
-  els.textFallback.hidden = true;
+  hideEditTranscript();
 }
 
-function showTextFallback() {
+function toggleAnswerPreview() {
+  setAnswerPreviewVisible(els.answerPreview.hidden);
+}
+
+function setAnswerPreviewVisible(isVisible) {
+  els.answerPreview.hidden = !isVisible;
+  els.transcriptToggleButton.setAttribute("aria-expanded", String(isVisible));
+  els.transcriptToggleButton.querySelector("span").textContent = isVisible ? "v" : "^";
+}
+
+function showEditTranscript() {
   els.textFallback.hidden = false;
+  els.editTranscriptButton.setAttribute("aria-expanded", "true");
   els.manualAnswerInput.value = els.answerInput.value;
-  els.manualAnswerInput.focus();
+}
+
+function hideEditTranscript() {
+  els.textFallback.hidden = true;
+  els.editTranscriptButton.setAttribute("aria-expanded", "false");
+  els.editTranscriptButton.blur();
 }
 
 function syncManualAnswer() {
@@ -579,11 +599,11 @@ function updateControls() {
   els.listenButton.disabled = !state.active || !SpeechRecognition;
   els.submitAnswerButton.disabled = !state.active || !hasAnswer;
   els.endInterviewButton.disabled = !state.active && state.turns.length === 0;
-  els.listenButton.textContent = state.listening ? "Stop" : "Listen";
+  els.listenButton.setAttribute("aria-label", state.listening ? "Stop listening" : "Start listening");
   els.answerPreview.textContent = hasAnswer
     ? els.answerInput.value.trim()
     : state.active
-      ? "Press Listen and answer aloud."
+      ? "Press the mic and answer aloud."
       : "Start an interview to begin voice capture.";
 }
 
