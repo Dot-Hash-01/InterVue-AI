@@ -47,6 +47,10 @@ const els = {
   currentQuestion: document.querySelector("#currentQuestion"),
   questionProgress: document.querySelector("#questionProgress"),
   answerInput: document.querySelector("#answerInput"),
+  answerPreview: document.querySelector("#answerPreview"),
+  textFallbackButton: document.querySelector("#textFallbackButton"),
+  textFallback: document.querySelector("#textFallback"),
+  manualAnswerInput: document.querySelector("#manualAnswerInput"),
   listenButton: document.querySelector("#listenButton"),
   submitAnswerButton: document.querySelector("#submitAnswerButton"),
   endInterviewButton: document.querySelector("#endInterviewButton"),
@@ -74,6 +78,8 @@ function bindEvents() {
   els.clearTranscriptButton.addEventListener("click", clearTranscript);
   els.newInterviewButton.addEventListener("click", resetInterview);
   els.answerInput.addEventListener("input", updateControls);
+  els.manualAnswerInput.addEventListener("input", syncManualAnswer);
+  els.textFallbackButton.addEventListener("click", toggleTextFallback);
 }
 
 function setSupportMessage() {
@@ -211,7 +217,7 @@ function testMicrophone() {
 
 function toggleListening() {
   if (!SpeechRecognition) {
-    els.answerInput.focus();
+    showTextFallback();
     return;
   }
 
@@ -292,6 +298,7 @@ function handleRecognitionError(event) {
     clearSpeechTimers();
     setMode("error", "Listening failed");
     els.supportNote.textContent = "Microphone access failed. You can still type your answer manually.";
+    showTextFallback();
     updateControls();
     return;
   }
@@ -340,6 +347,7 @@ function appendFinalTranscript(chunk) {
   if (currentText.endsWith(cleanChunk)) return;
 
   els.answerInput.value = appendTranscriptChunk(currentText, cleanChunk);
+  els.manualAnswerInput.value = els.answerInput.value;
   state.lastFinalChunk = cleanChunk;
 }
 
@@ -376,6 +384,7 @@ function submitAnswer() {
 
   addTranscriptItem("Candidate", answer);
   els.answerInput.value = "";
+  els.manualAnswerInput.value = "";
   state.interimTranscript = "";
   state.lastFinalChunk = "";
   updateControls();
@@ -507,12 +516,34 @@ function resetInterview() {
   clearSpeechTimers();
   window.speechSynthesis?.cancel();
   els.answerInput.value = "";
+  els.manualAnswerInput.value = "";
+  els.textFallback.hidden = true;
   els.transcriptList.innerHTML = "";
   els.currentQuestion.textContent = "Set up your interview to receive the first spoken question.";
   els.stageLabel.textContent = "Waiting to begin";
   els.questionProgress.textContent = `0 / ${els.questionCount.value || 8}`;
   updateReport(null);
   setMode("ready", "Ready");
+  updateControls();
+}
+
+function toggleTextFallback() {
+  if (els.textFallback.hidden) {
+    showTextFallback();
+    return;
+  }
+
+  els.textFallback.hidden = true;
+}
+
+function showTextFallback() {
+  els.textFallback.hidden = false;
+  els.manualAnswerInput.value = els.answerInput.value;
+  els.manualAnswerInput.focus();
+}
+
+function syncManualAnswer() {
+  els.answerInput.value = els.manualAnswerInput.value;
   updateControls();
 }
 
@@ -549,6 +580,11 @@ function updateControls() {
   els.submitAnswerButton.disabled = !state.active || !hasAnswer;
   els.endInterviewButton.disabled = !state.active && state.turns.length === 0;
   els.listenButton.textContent = state.listening ? "Stop" : "Listen";
+  els.answerPreview.textContent = hasAnswer
+    ? els.answerInput.value.trim()
+    : state.active
+      ? "Press Listen and answer aloud."
+      : "Start an interview to begin voice capture.";
 }
 
 init();

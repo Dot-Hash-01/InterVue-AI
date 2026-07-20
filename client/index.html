@@ -127,9 +127,19 @@
             </div>
           </div>
 
-          <div class="answer-box">
-            <label for="answerInput">Your answer</label>
+          <div class="answer-box voice-capture">
+            <div class="voice-capture-main">
+              <div class="mic-orb" id="micOrb" aria-hidden="true">
+                <span>mic</span>
+              </div>
+              <div class="voice-copy">
+                <p class="stage-label">Candidate response</p>
+                <p class="answer-preview" id="answerPreview">Press Listen and answer aloud.</p>
+              </div>
+            </div>
+
             <textarea id="answerInput" rows="5" placeholder="Your spoken answer will appear here. You can also type if speech recognition is unavailable."></textarea>
+
             <div class="answer-actions">
               <button class="secondary-button" type="button" id="listenButton" disabled>
                 <span class="button-icon" aria-hidden="true">rec</span>
@@ -141,6 +151,15 @@
               <button class="ghost-button" type="button" id="endInterviewButton" disabled>
                 End
               </button>
+            </div>
+
+            <button class="ghost-button compact text-fallback-toggle" type="button" id="textFallbackButton">
+              Text fallback
+            </button>
+
+            <div class="text-fallback" id="textFallback" hidden>
+              <label for="manualAnswerInput">Edit transcript</label>
+              <textarea id="manualAnswerInput" rows="4" placeholder="Use this only if voice input misses something."></textarea>
             </div>
           </div>
 
