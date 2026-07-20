@@ -15,7 +15,6 @@ const state = {
   silentStop: false,
   dictationActive: false,
   lastResultAt: 0,
-  watchdogTimer: null,
   restartTimer: null
 };
 
@@ -39,6 +38,7 @@ const els = {
   interviewType: document.querySelector("#interviewType"),
   difficulty: document.querySelector("#difficulty"),
   questionCount: document.querySelector("#questionCount"),
+  speechLanguage: document.querySelector("#speechLanguage"),
   testMicButton: document.querySelector("#testMicButton"),
   supportNote: document.querySelector("#supportNote"),
   sessionStatus: document.querySelector("#sessionStatus"),
@@ -233,7 +233,7 @@ function toggleListening() {
 function startDictationRecognition() {
   clearSpeechTimers();
 
-  state.recognition = createRecognition({ continuous: false, interimResults: true });
+  state.recognition = createRecognition({ continuous: true, interimResults: false });
   state.recognition.onresult = handleSpeechResult;
   state.recognition.onend = handleRecognitionEnd;
   state.recognition.onerror = handleRecognitionError;
@@ -243,7 +243,6 @@ function startDictationRecognition() {
     state.listening = true;
     setMode("listening", "Listening");
     updateControls();
-    startSpeechWatchdog();
   } catch {
     state.listening = false;
     state.dictationActive = false;
@@ -302,10 +301,15 @@ function handleRecognitionError(event) {
 
 function createRecognition({ continuous, interimResults }) {
   const recognition = new SpeechRecognition();
-  recognition.lang = "en-US";
+  recognition.lang = getSpeechLanguage();
+  recognition.maxAlternatives = 3;
   recognition.interimResults = interimResults;
   recognition.continuous = continuous;
   return recognition;
+}
+
+function getSpeechLanguage() {
+  return els.speechLanguage?.value || navigator.language || "en-IN";
 }
 
 function handleSpeechResult(event) {
@@ -349,31 +353,10 @@ function scheduleRecognitionRestart(message) {
     if (!state.active || state.manualStop || !state.dictationActive) return;
     els.supportNote.textContent = message;
     startDictationRecognition();
-  }, 300);
-}
-
-function startSpeechWatchdog() {
-  state.watchdogTimer = window.setInterval(() => {
-    if (!state.active || state.manualStop || !state.dictationActive) {
-      clearSpeechTimers();
-      return;
-    }
-
-    const inactiveForMs = Date.now() - state.lastResultAt;
-    if (inactiveForMs < 12000 || !state.recognition) return;
-
-    els.supportNote.textContent = "Listening refreshed automatically.";
-    state.interimTranscript = "";
-    state.recognition.stop();
-  }, 3000);
+  }, 50);
 }
 
 function clearSpeechTimers() {
-  if (state.watchdogTimer) {
-    window.clearInterval(state.watchdogTimer);
-    state.watchdogTimer = null;
-  }
-
   if (state.restartTimer) {
     window.clearTimeout(state.restartTimer);
     state.restartTimer = null;
