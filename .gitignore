@@ -1,0 +1,7 @@
+InterVue_AI_PRD.pdf
+.env
+node_modules/
+server/node_modules/
+npm-debug.log*
+.agents/
+*.zip

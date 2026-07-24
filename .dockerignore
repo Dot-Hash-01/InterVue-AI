@@ -1,0 +1,8 @@
+node_modules
+server/node_modules
+.env
+.git
+.agents
+npm-debug.log*
+InterVue_AI_PRD.pdf
+

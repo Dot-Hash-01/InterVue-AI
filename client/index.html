@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InterVue AI</title>
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="InterVue AI home">
+        <span class="brand-mark" aria-hidden="true">IV</span>
+        <span>
+          <strong>InterVue AI</strong>
+          <small>Voice mock interviews</small>
+        </span>
+      </a>
+
+      <div class="session-pill" aria-live="polite">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="sessionStatus">Ready</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="workspace setup-active" id="workspace">
+        <aside class="setup-panel" aria-labelledby="setupTitle">
+          <div class="panel-heading">
+            <p class="eyebrow">Interview setup</p>
+            <h1 id="setupTitle">Practice a realistic spoken interview.</h1>
+            <p class="lede">Configure the interview context, test your microphone, and start a voice-first adaptive session.</p>
+          </div>
+
+          <form id="setupForm" class="setup-form">
+            <label>
+              Target company
+              <input id="company" name="company" type="text" placeholder="Example: IBM" required>
+            </label>
+
+            <label>
+              Target role
+              <input id="role" name="role" type="text" placeholder="Example: Software Engineer" required>
+            </label>
+
+            <div class="field-grid">
+              <label>
+                Experience
+                <select id="experience" name="experience">
+                  <option>Fresher</option>
+                  <option>Junior</option>
+                  <option>Mid-level</option>
+                </select>
+              </label>
+
+              <label>
+                Interview type
+                <select id="interviewType" name="interviewType">
+                  <option>Mixed</option>
+                  <option>Technical</option>
+                  <option>HR</option>
+                  <option>Behavioral</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field-grid">
+              <label>
+                Difficulty
+                <select id="difficulty" name="difficulty">
+                  <option>Medium</option>
+                  <option>Easy</option>
+                  <option>Hard</option>
+                </select>
+              </label>
+
+              <label>
+                Questions
+                <input id="questionCount" name="questionCount" type="number" min="3" max="12" value="8">
+              </label>
+            </div>
+
+            <label>
+              Speech language
+              <select id="speechLanguage" name="speechLanguage">
+                <option value="en-IN" selected>English India</option>
+                <option value="en-US">English US</option>
+                <option value="en-GB">English UK</option>
+              </select>
+            </label>
+
+            <div class="actions">
+              <button class="secondary-button" type="button" id="testMicButton">
+                <span class="button-icon" aria-hidden="true">mic</span>
+                Test mic
+              </button>
+              <button class="primary-button" type="submit">
+                Start interview
+              </button>
+            </div>
+
+            <p class="support-note" id="supportNote"></p>
+          </form>
+        </aside>
+
+        <section class="interview-panel" aria-labelledby="interviewTitle">
+          <div class="interview-header">
+            <div>
+              <p class="eyebrow">Live room</p>
+              <h2 id="interviewTitle">Interview console</h2>
+            </div>
+            <div class="question-meter">
+              <span id="questionProgress">0 / 8</span>
+            </div>
+          </div>
+
+          <div class="interviewer-stage">
+            <div class="voice-visual" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <div>
+              <p class="stage-label" id="stageLabel">Waiting to begin</p>
+              <p class="question-text" id="currentQuestion">Set up your interview to receive the first spoken question.</p>
+            </div>
+          </div>
+
+          <div class="answer-box voice-capture">
+            <div class="voice-capture-main">
+              <button class="mic-orb" type="button" id="listenButton" disabled aria-label="Start listening">
+                <span aria-hidden="true"></span>
+              </button>
+              <div class="voice-copy">
+                <div class="candidate-heading">
+                  <p class="stage-label">Candidate response</p>
+                  <button class="transcript-toggle" type="button" id="transcriptToggleButton" aria-label="Toggle spoken response text" aria-expanded="false" aria-controls="answerPreview">
+                    <span aria-hidden="true">^</span>
+                  </button>
+                </div>
+                <p class="answer-preview" id="answerPreview" hidden>Press the mic and answer aloud.</p>
+              </div>
+            </div>
+
+            <textarea id="answerInput" hidden rows="5" placeholder="Your spoken answer will appear here. You can also type if speech recognition is unavailable."></textarea>
+
+            <div class="answer-actions">
+              <button class="primary-button" type="button" id="submitAnswerButton" disabled>
+                Submit answer
+              </button>
+              <button class="ghost-button" type="button" id="endInterviewButton" disabled>
+                End
+              </button>
+            </div>
+
+            <button class="ghost-button compact edit-transcript-button" type="button" id="editTranscriptButton" aria-expanded="false" aria-controls="textFallback">
+              Edit transcript
+            </button>
+
+            <div class="text-fallback" id="textFallback" hidden>
+              <textarea id="manualAnswerInput" rows="4" aria-label="Edit transcript text" placeholder="Use this only if voice input misses something."></textarea>
+            </div>
+          </div>
+
+          <div class="transcript-wrap">
+            <div class="section-heading">
+              <h3>Transcript</h3>
+              <button class="ghost-button compact" type="button" id="clearTranscriptButton">Clear</button>
+            </div>
+            <ol class="transcript" id="transcriptList" aria-live="polite"></ol>
+          </div>
+        </section>
+
+        <aside class="report-panel" aria-labelledby="reportTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Evaluation</p>
+              <h2 id="reportTitle">Report</h2>
+            </div>
+            <button class="ghost-button compact" type="button" id="newInterviewButton">New</button>
+          </div>
+
+          <div class="score-card">
+            <span class="score-value" id="overallScore">--</span>
+            <span class="score-label">Overall score</span>
+          </div>
+
+          <div class="score-list" id="scoreList">
+            <div><span>Communication</span><strong>--</strong></div>
+            <div><span>Role knowledge</span><strong>--</strong></div>
+            <div><span>Relevance</span><strong>--</strong></div>
+            <div><span>Reasoning</span><strong>--</strong></div>
+          </div>
+
+          <div class="feedback-block">
+            <h3>Strengths</h3>
+            <ul id="strengthList"></ul>
+          </div>
+
+          <div class="feedback-block">
+            <h3>Focus areas</h3>
+            <ul id="improvementList"></ul>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <script src="./src/app.js"></script>
+</body>
+</html>
