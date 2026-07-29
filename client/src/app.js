@@ -1,5 +1,9 @@
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+const SILENCE_WATCHDOG_INTERVAL_MS = 3000;
+const SILENCE_RESTART_THRESHOLD_MS = 8000;
+const RECOGNITION_RESTART_DELAY_MS = 300;
+
 const state = {
   config: null,
   active: false,
@@ -15,7 +19,9 @@ const state = {
   silentStop: false,
   dictationActive: false,
   lastResultAt: 0,
-  restartTimer: null
+  restartTimer: null,
+  watchdogTimer: null,
+  noteRevertTimer: null
 };
 
 const fallbackQuestions = [
@@ -242,7 +248,14 @@ function toggleListening() {
 function startDictationRecognition() {
   clearSpeechTimers();
 
-  state.recognition = createRecognition({ continuous: true, interimResults: false });
+  // interimResults is intentionally true here (unlike the mic test above).
+  // We still only append *final* transcripts to the answer box - see
+  // handleSpeechResult - but interim events give the watchdog a frequent
+  // "recognition is still alive" heartbeat during continuous speech. With
+  // interimResults false, onresult only fires at phrase boundaries, so a
+  // long uninterrupted answer could look identical to a stalled recognizer
+  // and get wrongly cut off mid-sentence.
+  state.recognition = createRecognition({ continuous: true, interimResults: true });
   state.recognition.onresult = handleSpeechResult;
   state.recognition.onend = handleRecognitionEnd;
   state.recognition.onerror = handleRecognitionError;
@@ -250,11 +263,17 @@ function startDictationRecognition() {
   try {
     state.recognition.start();
     state.listening = true;
+    // Reset the watchdog clock here (not just in toggleListening) so every
+    // fresh start - whether user-initiated or an internal restart - gets a
+    // full grace period before the watchdog can flag it as stalled.
+    state.lastResultAt = Date.now();
     setMode("listening", "Listening");
     updateControls();
+    startWatchdog();
   } catch {
     state.listening = false;
     state.dictationActive = false;
+    clearWatchdog();
     setMode("error", "Listening could not start");
     updateControls();
   }
@@ -267,6 +286,7 @@ function stopListening({ silent = false } = {}) {
   state.lastFinalChunk = "";
   state.silentStop = silent;
   clearSpeechTimers();
+  clearWatchdog();
 
   if (state.recognition) {
     state.recognition.stop();
@@ -279,6 +299,7 @@ function handleRecognitionEnd() {
   if (!state.active || state.manualStop || !state.dictationActive) {
     state.listening = false;
     state.interimTranscript = "";
+    clearWatchdog();
     if (!state.silentStop) {
       setMode("ready", "Ready for your answer");
     }
@@ -299,13 +320,20 @@ function handleRecognitionError(event) {
     state.listening = false;
     state.dictationActive = false;
     clearSpeechTimers();
+    clearWatchdog();
     setMode("error", "Listening failed");
     els.supportNote.textContent = "Microphone access failed. Use Edit transcript to type your answer.";
     updateControls();
     return;
   }
 
-  els.supportNote.textContent = "Speech recognition paused briefly. Listening will resume automatically.";
+  // "no-speech" fires constantly during normal pauses in continuous mode -
+  // it's expected and already handled by the restart/watchdog logic, so it
+  // isn't worth surfacing to the user. Anything else non-fatal (e.g.
+  // "network", "aborted") gets a brief, self-clearing note.
+  if (event.error === "no-speech") return;
+
+  showTransientNote("Speech recognition paused briefly. Listening will resume automatically.");
 }
 
 function createRecognition({ continuous, interimResults }) {
@@ -361,9 +389,9 @@ function scheduleRecognitionRestart(message) {
   clearSpeechTimers();
   state.restartTimer = window.setTimeout(() => {
     if (!state.active || state.manualStop || !state.dictationActive) return;
-    els.supportNote.textContent = message;
+    showTransientNote(message);
     startDictationRecognition();
-  }, 50);
+  }, RECOGNITION_RESTART_DELAY_MS);
 }
 
 function clearSpeechTimers() {
@@ -371,6 +399,89 @@ function clearSpeechTimers() {
     window.clearTimeout(state.restartTimer);
     state.restartTimer = null;
   }
+  clearNoteRevertTimer();
+}
+
+function clearNoteRevertTimer() {
+  if (state.noteRevertTimer) {
+    window.clearTimeout(state.noteRevertTimer);
+    state.noteRevertTimer = null;
+  }
+}
+
+// Shows a temporary status message, then automatically reverts to a normal
+// resting message. Anything set through here is guaranteed to clear itself -
+// no code path can leave a stale "recovering" message on screen forever.
+function showTransientNote(message, durationMs = 3000) {
+  els.supportNote.textContent = message;
+  clearNoteRevertTimer();
+  state.noteRevertTimer = window.setTimeout(() => {
+    state.noteRevertTimer = null;
+    revertSupportNote();
+  }, durationMs);
+}
+
+function revertSupportNote() {
+  if (state.listening) {
+    els.supportNote.textContent = "Listening for your answer.";
+    return;
+  }
+  setSupportMessage();
+}
+
+/**
+ * Watchdog: some browsers (Chrome in particular) can leave a continuous
+ * SpeechRecognition instance in a "zombie" state - onstart already fired,
+ * the mic is technically open, but it silently stops delivering onresult
+ * events and never fires onend or onerror to let us know. Without this
+ * watchdog, the app has no way to detect that and just sits there looking
+ * like it's listening. This periodically checks how long it's been since
+ * the last transcript chunk and force-restarts recognition if it's stalled.
+ */
+function startWatchdog() {
+  clearWatchdog();
+  state.watchdogTimer = window.setInterval(() => {
+    if (!state.active || !state.listening || !state.dictationActive) return;
+
+    const idleFor = Date.now() - state.lastResultAt;
+    if (idleFor > SILENCE_RESTART_THRESHOLD_MS) {
+      forceRestartRecognition();
+    }
+  }, SILENCE_WATCHDOG_INTERVAL_MS);
+}
+
+function clearWatchdog() {
+  if (state.watchdogTimer) {
+    window.clearInterval(state.watchdogTimer);
+    state.watchdogTimer = null;
+  }
+}
+
+function forceRestartRecognition() {
+  // Transient, auto-reverting note. If startDictationRecognition below fails
+  // outright, its own catch block overwrites this with an error message.
+  showTransientNote("Refreshing microphone connection...");
+
+  const stale = state.recognition;
+  state.recognition = null;
+
+  // Detach handlers first so the stale instance's onend/onerror (if they
+  // fire late) can't interfere with the fresh instance we're about to start.
+  if (stale) {
+    stale.onresult = null;
+    stale.onend = null;
+    stale.onerror = null;
+    try {
+      stale.abort();
+    } catch {
+      // Already stopped/aborted - nothing to do.
+    }
+  }
+
+  // Reset the clock immediately so the watchdog doesn't fire again before
+  // the new instance has a chance to start delivering results.
+  state.lastResultAt = Date.now();
+  startDictationRecognition();
 }
 
 function submitAnswer() {
@@ -517,6 +628,7 @@ function resetInterview() {
   state.interimTranscript = "";
   state.lastFinalChunk = "";
   clearSpeechTimers();
+  clearWatchdog();
   window.speechSynthesis?.cancel();
   els.answerInput.value = "";
   els.manualAnswerInput.value = "";
